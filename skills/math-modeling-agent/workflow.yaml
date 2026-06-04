@@ -1,0 +1,167 @@
+name: math-modeling-agent
+version: 2.0.0
+description: Gate 驱动的数学建模竞赛全流程工作流
+
+start:
+  required_inputs:
+    - name: problem_pdf
+      type: file
+      accept: [".pdf"]
+      label: 上传题目 PDF
+    - name: competition_type
+      type: select
+      label: 选择竞赛类型
+      options:
+        - CUMCM
+        - MCM/ICM
+        - 研究生数学建模
+        - 省赛
+        - 校赛
+        - 企业赛
+        - 其他
+  optional_inputs:
+    - name: data_dir
+      type: directory
+      label: 附件数据目录
+    - name: run_mode
+      type: select
+      default: auto
+      options: [auto, interactive]
+
+gates:
+  - id: G1
+    name: PROBLEM_PARSED
+    pass_criteria:
+      - planning/parse/problem_parse.md
+      - planning/classification/problem_classification.md
+  - id: G2
+    name: METHOD_VALIDATED
+    pass_criteria:
+      - methods/Q1/q1_method_candidates.md
+      - methods/Q1/poc/
+      - real-data PoC feasibility number recorded for every candidate
+  - id: G3
+    name: CODE_REVIEWED
+    pass_criteria:
+      - code/Q1/reviews/q1_python_review.md
+      - results/Q1/experiments/roundN/run_summary.json
+  - id: G4
+    name: RESULTS_FROZEN
+    pass_criteria:
+      - results/Q1/reports/q1_final_result_analysis.md
+      - results/Q1/reports/q1_solution_package_for_writer.md
+      - results/Q1/reports/frozen_numbers.json
+  - id: G5
+    name: PAPER_SECTION_READY
+    pass_criteria:
+      - paper/sections/q1.md
+      - figures referenced by section exist and pass render checks
+  - id: G6
+    name: AUDIT_LAYER_PASSED
+    pass_criteria:
+      - paper/audits/cross_media_consistency_audit.md verdict PASSED
+      - paper/audits/completeness_audit.md verdict PASSED
+      - paper/qa_report.md verdict PASSED
+
+nodes:
+  - id: "00"
+    name: start_and_parse
+    skill: problem-parser
+    output:
+      - math_modeling_output/00_problem_text.md
+      - math_modeling_output/planning/parse/problem_parse.md
+      - math_modeling_output/planning/parse/problem_parse.json
+    next: "01"
+
+  - id: "01"
+    name: problem_analysis_and_classification
+    skill: problem-classifier
+    input:
+      - math_modeling_output/00_problem_text.md
+    output:
+      - math_modeling_output/01_problem_analysis.md
+      - math_modeling_output/planning/classification/problem_classification.md
+      - math_modeling_output/planning/question_dependency.md
+      - math_modeling_output/planning/progress_dashboard.md
+    gate: G1
+    next: "02"
+
+  - id: "02"
+    name: literature_analysis
+    skill: related-paper-analyzer
+    input:
+      - math_modeling_output/00_problem_text.md
+      - math_modeling_output/01_problem_analysis.md
+    output:
+      - math_modeling_output/02_literature_analysis.md
+      - math_modeling_output/workspace/papers/related_paper_analysis.md
+    fallback: offline_literature_template
+    next: "03"
+
+  - id: "03"
+    name: method_pool_generation
+    skill: method-selector
+    input:
+      - math_modeling_output/planning/classification/problem_classification.md
+      - math_modeling_output/workspace/papers/related_paper_analysis.md
+    output:
+      - math_modeling_output/03_method_pool.md
+      - math_modeling_output/methods/Q1/q1_method_candidates.md
+      - math_modeling_output/methods/Q1/poc/
+      - math_modeling_output/methods/method_pool_summary.md
+    gate: G2
+    next: "04"
+
+  - id: "04"
+    name: unified_symbol_table
+    skill: symbol-table-builder
+    output:
+      - math_modeling_output/04_symbol_table.md
+      - math_modeling_output/planning/symbol_table.md
+    next: "05"
+
+  - id: "05"
+    name: assumptions_generation
+    skill: model-assumptions-builder
+    output:
+      - math_modeling_output/05_assumptions.md
+      - math_modeling_output/planning/model_assumptions.md
+    next: "06"
+
+  - id: "06"
+    name: data_cleaning_and_analysis
+    skill: data-auditor-cleaner
+    input:
+      - data_dir
+    output:
+      - math_modeling_output/06_data_analysis.md
+      - math_modeling_output/workspace/data_clean/data_report.md
+    next: "07"
+
+  - id: "07"
+    name: code_structure_planning
+    skill: model-code-analyzer
+    output:
+      - math_modeling_output/07_code_structure.md
+    next: "08"
+
+  - id: "08"
+    name: code_generation
+    skill: python-model-code-generator
+    output:
+      - math_modeling_output/08_code_generation.md
+      - math_modeling_output/code/Q1/
+      - math_modeling_output/code/Q1/reviews/q1_python_review.md
+    gate: G3
+    next: "09"
+
+  - id: "09"
+    name: final_delivery_templates
+    skill: workflow-orchestrator
+    output:
+      - math_modeling_output/09_final_report.md
+      - math_modeling_output/results/Q1/reports/
+      - math_modeling_output/robustness/Q1/
+      - math_modeling_output/paper/audits/
+      - math_modeling_output/paper/qa_report.md
+    next: null
